@@ -1,0 +1,24 @@
+[package]
+name = "otter-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors = ["builtwithrust@gmail.com"]
+repository = "https://github.com/builtwithrust/otter"
+
+[[bin]]
+name = "otter"
+path = "src/main.rs"
+
+[build-dependencies]
+slint-build = "1"
+winresource = "0.1"
+
+[dependencies]
+otter-core.workspace = true
+otter-engine.workspace = true
+app-update.workspace = true
+slint = { version = "1", default-features = false, features = ["std", "backend-winit", "renderer-software", "compat-1-18"] }
+tray-icon = "0.27"
+rfd = "0.15"
+

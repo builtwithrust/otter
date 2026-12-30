@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = ["core", "engine", "app", "update"]
+default-members = ["core", "engine", "app", "update"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+otter-core = { path = "core" }
+otter-engine = { path = "engine" }
+app-update = { path = "update" }
+
+serde = { version = "1", features = ["derive"] }
+anyhow = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false
