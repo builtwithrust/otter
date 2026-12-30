@@ -1,0 +1,8 @@
+{
+  "name": "otter-signer",
+  "private": true,
+  "description": "Only the tool that signs a release zip. The workflow installs it from the lockfile.",
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}
