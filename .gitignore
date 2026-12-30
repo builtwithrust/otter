@@ -1,0 +1,10 @@
+/target
+/dist/*.exe
+/dist/*.db
+/dist/*.db-shm
+/dist/*.db-wal
+/dist/*.json
+/dist/portable
+*.log
+.DS_Store
+Thumbs.db

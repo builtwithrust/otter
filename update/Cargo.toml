@@ -1,0 +1,20 @@
+[package]
+name = "app-update"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "Check for a new version, make sure it is ours, put it in place"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+minisign-verify = "0.2"
+base64 = "0.22"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading"] }
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="fur" cx="0.5" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#a8754e"/>
+      <stop offset="1" stop-color="#7a4b2c"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd66b"/>
+      <stop offset="1" stop-color="#e09a1f"/>
+    </linearGradient>
+    <filter id="edge" x="-10%" y="-10%" width="120%" height="120%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="11" result="d"/>
+      <feFlood flood-color="#2a1a10" flood-opacity="0.9"/>
+      <feComposite in2="d" operator="in" result="o"/>
+      <feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <g filter="url(#edge)">
+    <!-- ears -->
+    <circle cx="250" cy="260" r="72" fill="#7a4b2c"/>
+    <circle cx="250" cy="260" r="34" fill="#4f2f1a"/>
+    <circle cx="734" cy="260" r="72" fill="#7a4b2c"/>
+    <circle cx="734" cy="260" r="34" fill="#4f2f1a"/>
+
+    <!-- head -->
+    <ellipse cx="492" cy="490" rx="330" ry="300" fill="url(#fur)"/>
+    <!-- pale face and muzzle -->
+    <ellipse cx="492" cy="600" rx="230" ry="170" fill="#ecd3b2"/>
+    <ellipse cx="400" cy="420" rx="90" ry="70" fill="#ecd3b2"/>
+    <ellipse cx="584" cy="420" rx="90" ry="70" fill="#ecd3b2"/>
+
+    <!-- eyes -->
+    <circle cx="400" cy="430" r="42" fill="#1a110b"/>
+    <circle cx="414" cy="414" r="14" fill="#fff"/>
+    <circle cx="584" cy="430" r="42" fill="#1a110b"/>
+    <circle cx="598" cy="414" r="14" fill="#fff"/>
+
+    <!-- nose and mouth -->
+    <path d="M440 540 C 440 515, 544 515, 544 540 C 544 575, 515 595, 492 595 C 469 595, 440 575, 440 540 Z" fill="#2a1a10"/>
+    <path d="M492 595 L 492 630 M492 630 C 470 660, 435 660, 420 640 M492 630 C 514 660, 549 660, 564 640"
+          stroke="#2a1a10" stroke-width="16" fill="none" stroke-linecap="round"/>
+    <!-- whiskers -->
+    <g stroke="#5a3a24" stroke-width="10" stroke-linecap="round">
+      <path d="M380 600 L 260 585"/>
+      <path d="M380 625 L 265 640"/>
+      <path d="M604 600 L 724 585"/>
+      <path d="M604 625 L 719 640"/>
+    </g>
+
+    <!-- open padlock -->
+    <path d="M770 700 L 770 610 C 770 540, 870 540, 870 610 L 870 625"
+          stroke="#c9ced8" stroke-width="40" fill="none" stroke-linecap="round"/>
+    <rect x="690" y="690" width="260" height="210" rx="40" fill="url(#gold)"/>
+    <circle cx="820" cy="780" r="28" fill="#6b4410"/>
+    <rect x="808" y="790" width="24" height="60" rx="10" fill="#6b4410"/>
+  </g>
+</svg>

@@ -1,0 +1,452 @@
+﻿import { Palette, Button, LineEdit, ComboBox, CheckBox, ScrollView } from "std-widgets.slint";
+
+export struct LockRow {
+    index: int,
+    process: string,
+    pid: string,
+    kind: string,
+    path: string,
+    critical: bool,
+}
+
+component LockRowView inherits Rectangle {
+    in property <LockRow> info;
+    in property <bool> selected: false;
+    callback clicked();
+
+    height: 30px;
+    background: selected ? #2563eb4d : transparent;
+
+    HorizontalLayout {
+        width: parent.width;
+        height: parent.height;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+
+        Text {
+            text: info.process;
+            width: 220px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            text: info.pid;
+            width: 70px;
+            vertical-alignment: center;
+        }
+        Text {
+            text: info.kind;
+            width: 130px;
+            vertical-alignment: center;
+        }
+        Text {
+            text: info.path;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    TouchArea {
+        width: parent.width;
+        height: parent.height;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// Text that opens something when clicked. Only used in About.
+component LinkText inherits Text {
+    callback clicked();
+    color: #3b82f6;
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component MainWindow inherits Window {
+    in-out property <string> window-title: "Otter";
+    title: root.window-title;
+    icon: @image-url("../assets/icon.png");
+    preferred-width: 980px;
+    preferred-height: 620px;
+    min-width: 820px;
+    min-height: 480px;
+
+    in-out property <string> target-text;
+    in-out property <[LockRow]> locks;
+    in-out property <int> selected-index: -1;
+    in-out property <[string]> usb-names;
+    in-out property <int> usb-index: 0;
+    in-out property <string> status-text: "Ready. Enter a path, or right-click a file, folder, or drive in Explorer and choose Unlock with Otter.";
+    in-out property <bool> is-elevated: false;
+    in-out property <bool> context-menu-on: false;
+    property <bool> has-selection: root.selected-index >= 0;
+    property <bool> has-target: root.target-text != "";
+
+    callback scan-requested();
+    callback inspect-usb-requested();
+    callback eject-usb-requested();
+    callback elevate-requested();
+    callback close-handle-requested();
+    callback close-app-requested();
+    callback kill-requested();
+    callback unlock-all-requested();
+    callback recycle-requested();
+    callback delete-requested();
+    callback reboot-delete-requested();
+    callback context-menu-toggled();
+
+    // About: opened by the button at the top right, and by the tray menu.
+    in-out property <bool> about-open: false;
+    in property <string> about-version;
+    in property <string> about-author;
+    in property <string> about-author-link;
+    in property <string> about-repository;
+    callback about-link-clicked(string);
+
+    in-out property <int> update-check: 1;
+    in-out property <int> update-install: 0;
+    in property <string> update-text;
+    in property <bool> update-found: false;
+    in property <bool> update-idle: true;
+    in property <bool> update-failed: false;
+    callback update-chosen();
+    callback update-check-requested();
+    callback update-install-requested();
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 12px;
+
+        // Path input + scan
+        HorizontalLayout {
+            spacing: 8px;
+            LineEdit {
+                horizontal-stretch: 1;
+                placeholder-text: "File, folder, or drive path (e.g. C:\\Projects or E:\\)";
+                text <=> root.target-text;
+                accepted => {
+                    root.scan-requested();
+                }
+            }
+            Button {
+                text: "Scan Locks";
+                clicked => {
+                    root.scan-requested();
+                }
+            }
+            Button {
+                text: "About";
+                clicked => {
+                    root.about-open = true;
+                }
+            }
+        }
+
+        // USB + integration row
+        HorizontalLayout {
+            spacing: 8px;
+            ComboBox {
+                width: 300px;
+                model: root.usb-names;
+                current-index <=> root.usb-index;
+            }
+            Button {
+                text: "Inspect USB";
+                clicked => {
+                    root.inspect-usb-requested();
+                }
+            }
+            Button {
+                text: "Safe Eject";
+                clicked => {
+                    root.eject-usb-requested();
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            CheckBox {
+                text: "Explorer context menu (Unlock with Otter)";
+                checked <=> root.context-menu-on;
+                toggled => {
+                    root.context-menu-toggled();
+                }
+            }
+            Text {
+                text: root.is-elevated ? "Administrator" : "Standard user";
+                vertical-alignment: center;
+            }
+            if !root.is-elevated : Button {
+                text: "Elevate (Admin)";
+                clicked => {
+                    root.elevate-requested();
+                }
+            }
+        }
+
+        // Locks table
+        Rectangle {
+            vertical-stretch: 1;
+            border-width: 1px;
+            border-color: #64748b66;
+            border-radius: 6px;
+            clip: true;
+
+            VerticalLayout {
+                HorizontalLayout {
+                    height: 30px;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 10px;
+                    Text {
+                        text: "Process";
+                        width: 220px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: "PID";
+                        width: 70px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: "Lock Type";
+                        width: 130px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: "Locked Path";
+                        horizontal-stretch: 1;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        for item in root.locks : LockRowView {
+                            info: item;
+                            selected: root.selected-index == item.index;
+                            clicked => {
+                                root.selected-index = item.index;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Lock actions
+        HorizontalLayout {
+            spacing: 8px;
+            Button {
+                text: "Close Handle";
+                enabled: root.has-selection;
+                clicked => {
+                    root.close-handle-requested();
+                }
+            }
+            Button {
+                text: "Close App";
+                enabled: root.has-selection;
+                clicked => {
+                    root.close-app-requested();
+                }
+            }
+            Button {
+                text: "Kill Process";
+                enabled: root.has-selection;
+                clicked => {
+                    root.kill-requested();
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            Button {
+                text: "Unlock All";
+                enabled: root.locks.length > 0;
+                clicked => {
+                    root.unlock-all-requested();
+                }
+            }
+            Button {
+                text: "Unlock & Recycle";
+                enabled: root.has-target;
+                clicked => {
+                    root.recycle-requested();
+                }
+            }
+            Button {
+                text: "Unlock & Delete";
+                enabled: root.has-target;
+                clicked => {
+                    root.delete-requested();
+                }
+            }
+            Button {
+                text: "Delete on Reboot";
+                enabled: root.has-target;
+                clicked => {
+                    root.reboot-delete-requested();
+                }
+            }
+        }
+
+        Text {
+            text: root.status-text;
+            overflow: elide;
+            font-size: 12px;
+        }
+
+        Rectangle {
+            height: 1px;
+            background: #64748b66;
+        }
+
+        // Updates
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: "Updates: check";
+                vertical-alignment: center;
+            }
+            ComboBox {
+                width: 130px;
+                model: ["Never", "Every week", "Every month"];
+                current-index <=> root.update-check;
+                selected => {
+                    root.update-chosen();
+                }
+            }
+            if root.update-check != 0 : ComboBox {
+                width: 160px;
+                model: ["Wait until I click", "Update by itself"];
+                current-index <=> root.update-install;
+                selected => {
+                    root.update-chosen();
+                }
+            }
+            Button {
+                text: "Check now";
+                enabled: root.update-idle;
+                clicked => {
+                    root.update-check-requested();
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: root.update-text;
+                color: root.update-failed ? #dc2626 : Palette.foreground;
+                font-size: 12px;
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
+            if root.update-found && root.update-idle : Button {
+                text: "Update and restart";
+                primary: true;
+                clicked => {
+                    root.update-install-requested();
+                }
+            }
+        }
+        Text {
+            text: "Checking asks GitHub for the newest version number. Nothing about you or your computer is sent.";
+            font-size: 11px;
+            opacity: 0.7;
+        }
+    }
+
+    // About, over the window. A click beside the card closes it.
+    if root.about-open : Rectangle {
+        background: #00000099;
+        TouchArea {
+            clicked => {
+                root.about-open = false;
+            }
+        }
+
+        Rectangle {
+            width: 440px;
+            height: about-card.preferred-height;
+            background: Palette.background;
+            border-width: 1px;
+            border-color: #64748b66;
+            border-radius: 8px;
+
+            // Keeps clicks on the card from closing it.
+            TouchArea { }
+
+            about-card := VerticalLayout {
+                padding: 24px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    alignment: center;
+                    Image {
+                        source: @image-url("../assets/icon.png");
+                        width: 72px;
+                        height: 72px;
+                    }
+                }
+                Text {
+                    text: "Otter";
+                    font-size: 22px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: root.about-version;
+                    horizontal-alignment: center;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 4px;
+                    Text {
+                        text: "Author:";
+                    }
+                    LinkText {
+                        text: root.about-author;
+                        clicked => {
+                            root.about-link-clicked(root.about-author-link);
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 4px;
+                    Text {
+                        text: "GitHub:";
+                    }
+                    LinkText {
+                        text: root.about-repository;
+                        clicked => {
+                            root.about-link-clicked(root.about-repository);
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    padding-top: 8px;
+                    Button {
+                        text: "Close";
+                        clicked => {
+                            root.about-open = false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
