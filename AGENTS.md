@@ -28,9 +28,14 @@ Everything pushed is readable by everybody, for good. Before every push:
 - Never force-push, and never move a tag.
 - Commit messages and pull requests have no `Co-Authored-By` or "generated with" lines.
 - Every change adds or updates unit tests, and they pass before it reaches `main`. A bug fix starts with a failing test.
-- **A release** is the GitHub release `v<version>` with `otter-<version>-win-x64.zip`, its signature and `latest.json`.
-  Installed copies update themselves from it (`update/`), and install only a zip signed for this program and that exact
-  version. The signing key is never in the repo. Small features and fixes raise the last number.
+- **A release makes itself:** `.github/workflows/build.yml` tests every push and pull request. When `version` in the
+  root `Cargo.toml` on `main` has no release yet, it builds `otter-<version>-win-x64.zip`, signs it and publishes
+  `v<version>` with the signature and `latest.json`. So raise the version only when a release is wanted (in `Cargo.toml`), and give it a dated section in `CHANGELOG.md`
+  in the same commit: that becomes the release text, and without it the build fails. Small features and fixes raise the
+  last number.
+- Installed copies update themselves from the release (`update/`), and install only a zip signed for this program and
+  that exact version. The signing key is the repo secret `UPDATE_SIGNING_KEY`: never in the repo, a log or an artifact.
+- Never make a release or a tag by hand.
 - Never replace the files of a release that is out: raise the version.
 
 ## Rules for the program
@@ -51,11 +56,15 @@ Everything pushed is readable by everybody, for good. Before every push:
 | `app/` | The program: Slint window (`ui/app.slint`), tray, About (`src/about.rs`) |
 | `update/` | Self-update: finds the newest release, checks its signature, swaps the exe, restarts. No UI in it |
 | `scripts/publish-win-x64.ps1` | Builds the release exe into `dist/` |
+| `scripts/package.py` | Makes the zip, `latest.json` and the release text in `dist/`; the workflow runs it. Its tests: `scripts/test_package.py` |
+| `scripts/signer/` | Only the tool that signs a release zip, with its lockfile; the workflow installs it from there |
+| `CHANGELOG.md` | What changed per version; a version's section is the text of its release |
 
 ## Build and test
 
 ```powershell
 cargo test --workspace
+python -m unittest discover -s scripts -p "test_*.py"   # the packaging script
 cargo run -p otter-app                 # run it. A copy that is installed keeps its tray and menu: set OTTER_TEST_PORT=<port> to run beside it
 pwsh ./scripts/publish-win-x64.ps1     # dist/otter.exe
 ```

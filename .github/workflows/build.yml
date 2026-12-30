@@ -1,0 +1,143 @@
+# Tests every push and pull request. On main, a version in Cargo.toml that has no release yet is released.
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+env:
+  TOOL: otter
+  NAME: Otter
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - run: cargo test --locked --workspace
+      - run: python -m unittest discover -s scripts -p "test_*.py"
+      - name: Build the program
+        shell: pwsh
+        run: ./scripts/publish-win-x64.ps1
+      - run: python scripts/package.py zip ${{ env.TOOL }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            dist/*.zip
+            dist/version.txt
+            dist/release.md
+          if-no-files-found: error
+          retention-days: 14
+
+  # Apart from the build: only this job sees the signing key, and it can't write to the repo.
+  sign:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    outputs:
+      new: ${{ steps.out.outputs.new }}
+      tag: ${{ steps.out.outputs.tag }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Is this version out already?
+        id: out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(python -c "import sys; sys.path.insert(0, 'scripts'); import package; print(package.version(open('Cargo.toml', encoding='utf-8').read()))")
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref' | grep -qx "refs/tags/$tag"; then
+            echo "$tag is out already" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "new=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.out.outputs.new == 'yes'
+        with:
+          name: release
+          path: dist
+      - name: The signer, as the lockfile has it
+        if: steps.out.outputs.new == 'yes'
+        working-directory: scripts/signer
+        run: npm ci --ignore-scripts
+      - name: Sign the zip for this version
+        if: steps.out.outputs.new == 'yes'
+        working-directory: scripts/signer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::The secret UPDATE_SIGNING_KEY is not set, so the release can't be signed."
+            exit 1
+          fi
+          version=$(cat "$GITHUB_WORKSPACE/dist/version.txt")
+          [ "v$version" = "${{ steps.out.outputs.tag }}" ]
+          npx --no-install tauri signer sign -p "" --app-version "$version" "$GITHUB_WORKSPACE/dist/$TOOL-$version-win-x64.zip" > /dev/null
+      - name: Would an installed copy accept it?
+        if: steps.out.outputs.new == 'yes'
+        run: |
+          python scripts/package.py latest "$TOOL"
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          version=$(cat dist/version.txt)
+          cargo run --locked -p app-update --example verify -- dist/latest.json "$TOOL" "dist/$TOOL-$version-win-x64.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.out.outputs.new == 'yes'
+        with:
+          name: signed
+          path: |
+            dist/*.zip
+            dist/*.zip.sig
+            dist/latest.json
+            dist/release.md
+          if-no-files-found: error
+          retention-days: 14
+
+  # Only this job may write to the repo. It runs no code of the repo: it publishes what was signed and checked.
+  release:
+    needs: sign
+    if: needs.sign.outputs.new == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.sign.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed
+          path: dist
+      - name: Release
+        run: |
+          cd dist
+          gh release create "$TAG" "$TOOL-${TAG#v}-win-x64.zip" "$TOOL-${TAG#v}-win-x64.zip.sig" latest.json \
+            --target "$GITHUB_SHA" --title "$NAME ${TAG#v}" --notes-file release.md
+          echo "released $TAG" >> "$GITHUB_STEP_SUMMARY"

@@ -53,6 +53,12 @@ Produces `dist/otter.exe`.
 - `update/`: self-update from GitHub releases
 - `scripts/publish-win-x64.ps1`: builds the release exe into `dist/`
 
+## Releases
+
+Download the newest from [Releases](https://github.com/builtwithrust/otter/releases/latest): unpack the zip into a folder of its own and start `otter.exe`.
+
+Releases are made by the workflow in `.github/workflows/build.yml`, not by hand: it runs the tests, builds the exe, zips and signs it (`scripts/package.py`), and publishes it when the version in `Cargo.toml` has no release yet.
+
 ## License
 
 MIT
